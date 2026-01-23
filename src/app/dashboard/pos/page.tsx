@@ -1,23 +1,27 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useCallback } from "react"
 import { Toast, useToast } from "@/components/ui/toast"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
+import { QRCodeSVG } from "qrcode.react"
 import {
     ShoppingCart,
     Search,
     Plus,
     Minus,
     Trash2,
-    CreditCard,
     Banknote,
     QrCode,
     Receipt,
-    X
+    X,
+    Building2,
+    Loader2,
+    Copy,
+    CheckCircle2
 } from "lucide-react"
 import { formatCurrency } from "@/lib/utils"
 
@@ -36,6 +40,24 @@ interface CartItem {
     price: number
 }
 
+interface MidtransResponse {
+    transaction_id?: string
+    order_id?: string
+    transaction_status?: string
+    va_numbers?: { bank: string; va_number: string }[]
+    permata_va_number?: string
+    bill_key?: string
+    biller_code?: string
+    actions?: { name: string; url: string }[]
+}
+
+const BANKS = [
+    { id: 'bca', name: 'BCA', color: 'bg-blue-600' },
+    { id: 'bni', name: 'BNI', color: 'bg-orange-500' },
+    { id: 'bri', name: 'BRI', color: 'bg-blue-800' },
+    { id: 'mandiri', name: 'Mandiri', color: 'bg-yellow-600' },
+]
+
 export default function POSPage() {
     const { toast: toastState, showToast, hideToast } = useToast()
     const [books, setBooks] = useState<Book[]>([])
@@ -44,10 +66,16 @@ export default function POSPage() {
     const [isLoading, setIsLoading] = useState(true)
     const [isProcessing, setIsProcessing] = useState(false)
     const [paymentMethod, setPaymentMethod] = useState<string>("cash")
+    const [selectedBank, setSelectedBank] = useState<string>("bca")
     const [amountPaid, setAmountPaid] = useState<string>("")
     const [showConfirm, setShowConfirm] = useState(false)
-    const [showQRIS, setShowQRIS] = useState(false)
-    const [lastOrderId, setLastOrderId] = useState<string | null>(null)
+    const [showPaymentModal, setShowPaymentModal] = useState(false)
+    const [paymentData, setPaymentData] = useState<{
+        orderId: string
+        midtrans: MidtransResponse
+    } | null>(null)
+    const [paymentStatus, setPaymentStatus] = useState<string>("pending")
+    const [copied, setCopied] = useState(false)
 
     useEffect(() => {
         fetchBooks()
@@ -99,20 +127,53 @@ export default function POSPage() {
     }
 
     const subtotal = cart.reduce((acc, item) => acc + (item.price * item.quantity), 0)
-    const tax = 0 // No tax for books in Indonesia
+    const tax = 0
     const total = subtotal + tax
     const change = amountPaid ? Math.max(0, parseFloat(amountPaid) - total) : 0
 
-    async function handleCheckout() {
-        if (cart.length === 0) return
+    // Check payment status polling
+    const checkPaymentStatus = useCallback(async (orderId: string) => {
+        try {
+            const res = await fetch(`/api/payment/status?orderId=${orderId}`)
+            const data = await res.json()
 
-        // For QRIS, show QR modal first
-        if (paymentMethod === "qris") {
-            setShowConfirm(false)
-            setShowQRIS(true)
-            return
+            if (data.paymentStatus === 'paid') {
+                setPaymentStatus('paid')
+                showToast("Pembayaran berhasil! 🎉", "success")
+                setTimeout(() => {
+                    setShowPaymentModal(false)
+                    setCart([])
+                    setPaymentData(null)
+                    fetchBooks()
+                    window.open(`/print/retail/${orderId}`, '_blank', 'width=400,height=600')
+                }, 2000)
+                return true
+            } else if (data.paymentStatus === 'failed') {
+                setPaymentStatus('failed')
+                showToast("Pembayaran gagal atau expired", "error")
+                return true
+            }
+            return false
+        } catch (error) {
+            console.error("Status check failed:", error)
+            return false
         }
+    }, [showToast])
 
+    // Poll for payment status when modal is open
+    useEffect(() => {
+        if (!showPaymentModal || !paymentData?.orderId || paymentStatus !== 'pending') return
+
+        const interval = setInterval(async () => {
+            const done = await checkPaymentStatus(paymentData.orderId)
+            if (done) clearInterval(interval)
+        }, 5000) // Check every 5 seconds
+
+        return () => clearInterval(interval)
+    }, [showPaymentModal, paymentData, paymentStatus, checkPaymentStatus])
+
+    async function handleCashCheckout() {
+        if (cart.length === 0) return
         setIsProcessing(true)
         showToast("Processing payment...", "info")
 
@@ -126,22 +187,19 @@ export default function POSPage() {
                         quantity: item.quantity,
                         unitPrice: item.price,
                     })),
-                    paymentMethod,
+                    paymentMethod: "cash",
                     amountPaid: parseFloat(amountPaid) || total,
                 }),
             })
 
             if (res.ok) {
                 const order = await res.json()
-                // Clear cart and show success
                 setCart([])
                 setAmountPaid("")
                 setShowConfirm(false)
-                setLastOrderId(order.id)
                 showToast("Transaction completed! Opening receipt...", "success")
-                fetchBooks() // Refresh stock
+                fetchBooks()
 
-                // Auto-open receipt in new window
                 setTimeout(() => {
                     window.open(`/print/retail/${order.id}`, '_blank', 'width=400,height=600')
                 }, 500)
@@ -156,14 +214,14 @@ export default function POSPage() {
         }
     }
 
-    // Handle QRIS payment confirmation
-    async function handleQRISConfirm() {
-        setShowQRIS(false)
+    async function handleDigitalPayment() {
+        if (cart.length === 0) return
+        setShowConfirm(false)
         setIsProcessing(true)
-        showToast("Verifying QRIS payment...", "info")
+        showToast("Creating payment...", "info")
 
         try {
-            const res = await fetch("/api/pos/checkout", {
+            const res = await fetch("/api/payment/create", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
@@ -172,30 +230,79 @@ export default function POSPage() {
                         quantity: item.quantity,
                         unitPrice: item.price,
                     })),
-                    paymentMethod: "qris",
-                    amountPaid: total,
+                    paymentMethod: paymentMethod === "transfer" ? "transfer" : "qris",
+                    bank: selectedBank,
                 }),
             })
 
             if (res.ok) {
-                const order = await res.json()
-                setCart([])
-                setAmountPaid("")
-                setLastOrderId(order.id)
-                showToast("QRIS payment verified! Opening receipt...", "success")
-                fetchBooks()
-
-                setTimeout(() => {
-                    window.open(`/print/retail/${order.id}`, '_blank', 'width=400,height=600')
-                }, 500)
+                const data = await res.json()
+                setPaymentData({
+                    orderId: data.order.id,
+                    midtrans: data.midtrans,
+                })
+                setPaymentStatus('pending')
+                setShowPaymentModal(true)
+                showToast("Silakan lakukan pembayaran", "success")
             } else {
-                showToast("QRIS verification failed", "error")
+                const error = await res.json()
+                showToast(error.error || "Gagal membuat pembayaran", "error")
             }
         } catch (error) {
-            showToast("QRIS payment failed", "error")
+            console.error("Payment creation failed:", error)
+            showToast("Failed to create payment", "error")
         } finally {
             setIsProcessing(false)
         }
+    }
+
+    function handleCheckout() {
+        if (paymentMethod === "cash") {
+            handleCashCheckout()
+        } else {
+            handleDigitalPayment()
+        }
+    }
+
+    function getVANumber(): string {
+        if (!paymentData?.midtrans) return ""
+
+        const mt = paymentData.midtrans
+
+        // BCA, BNI, BRI
+        if (mt.va_numbers && mt.va_numbers.length > 0) {
+            return mt.va_numbers[0].va_number
+        }
+
+        // Permata
+        if (mt.permata_va_number) {
+            return mt.permata_va_number
+        }
+
+        // Mandiri (Bill Payment)
+        if (mt.bill_key) {
+            return `${mt.biller_code} ${mt.bill_key}`
+        }
+
+        return ""
+    }
+
+    function getQRISUrl(): string {
+        if (!paymentData?.midtrans) return ""
+
+        const actions = paymentData.midtrans.actions
+        if (actions) {
+            const qrAction = actions.find(a => a.name === 'generate-qr-code')
+            if (qrAction) return qrAction.url
+        }
+
+        return ""
+    }
+
+    async function copyToClipboard(text: string) {
+        await navigator.clipboard.writeText(text)
+        setCopied(true)
+        setTimeout(() => setCopied(false), 2000)
     }
 
     return (
@@ -338,7 +445,7 @@ export default function POSPage() {
                         <div className="grid grid-cols-3 gap-2">
                             {[
                                 { id: "cash", icon: Banknote, label: "Cash" },
-                                { id: "card", icon: CreditCard, label: "Card" },
+                                { id: "transfer", icon: Building2, label: "Transfer" },
                                 { id: "qris", icon: QrCode, label: "QRIS" },
                             ].map(method => (
                                 <button
@@ -355,6 +462,29 @@ export default function POSPage() {
                                 </button>
                             ))}
                         </div>
+
+                        {/* Bank Selection (for transfer) */}
+                        {paymentMethod === "transfer" && (
+                            <div className="space-y-2">
+                                <label className="text-sm font-medium">Pilih Bank</label>
+                                <div className="grid grid-cols-4 gap-2">
+                                    {BANKS.map(bank => (
+                                        <button
+                                            key={bank.id}
+                                            onClick={() => setSelectedBank(bank.id)}
+                                            className={`p-2 rounded-lg border-2 transition-all ${selectedBank === bank.id
+                                                ? "border-indigo-500"
+                                                : "border-slate-200 dark:border-slate-700"
+                                                }`}
+                                        >
+                                            <div className={`w-full h-6 ${bank.color} rounded flex items-center justify-center`}>
+                                                <span className="text-[10px] font-bold text-white">{bank.name}</span>
+                                            </div>
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
 
                         {/* Amount Paid (for cash) */}
                         {paymentMethod === "cash" && (
@@ -386,61 +516,149 @@ export default function POSPage() {
                             }
                             onClick={() => setShowConfirm(true)}
                         >
-                            {isProcessing ? "Processing..." : `Pay ${formatCurrency(total)}`}
+                            {isProcessing ? (
+                                <>
+                                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                                    Processing...
+                                </>
+                            ) : (
+                                `Pay ${formatCurrency(total)}`
+                            )}
                         </Button>
                     </div>
                 </Card>
             </div>
+
+            {/* Confirm Dialog */}
             <ConfirmDialog
                 isOpen={showConfirm}
                 onClose={() => setShowConfirm(false)}
                 onConfirm={handleCheckout}
                 title="Confirm Payment"
-                message={`Process payment of ${formatCurrency(total)} using ${paymentMethod.toUpperCase()}?`}
+                message={`Process payment of ${formatCurrency(total)} using ${paymentMethod === 'transfer' ? `Transfer ${selectedBank.toUpperCase()}` : paymentMethod.toUpperCase()}?`}
                 confirmText={isProcessing ? "Processing..." : "Confirm Pay"}
                 isLoading={isProcessing}
             />
 
-            {/* QRIS Payment Modal */}
-            {showQRIS && (
-                <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-                    <div className="bg-white dark:bg-slate-900 rounded-2xl p-6 max-w-sm w-full mx-4 shadow-2xl">
+            {/* Payment Modal (Transfer & QRIS) */}
+            {showPaymentModal && paymentData && (
+                <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+                    <div className="bg-white dark:bg-slate-900 rounded-2xl p-6 max-w-md w-full shadow-2xl">
                         <div className="text-center">
-                            <h3 className="text-xl font-bold mb-2">Scan QRIS to Pay</h3>
-                            <p className="text-slate-500 text-sm mb-4">Total: {formatCurrency(total)}</p>
+                            {paymentStatus === 'paid' ? (
+                                <>
+                                    <div className="w-20 h-20 rounded-full bg-emerald-100 dark:bg-emerald-900 flex items-center justify-center mx-auto mb-4">
+                                        <CheckCircle2 className="w-12 h-12 text-emerald-600" />
+                                    </div>
+                                    <h3 className="text-xl font-bold text-emerald-600 mb-2">Pembayaran Berhasil!</h3>
+                                    <p className="text-slate-500 text-sm">Transaksi telah dikonfirmasi</p>
+                                </>
+                            ) : paymentStatus === 'failed' ? (
+                                <>
+                                    <div className="w-20 h-20 rounded-full bg-red-100 dark:bg-red-900 flex items-center justify-center mx-auto mb-4">
+                                        <X className="w-12 h-12 text-red-600" />
+                                    </div>
+                                    <h3 className="text-xl font-bold text-red-600 mb-2">Pembayaran Gagal</h3>
+                                    <p className="text-slate-500 text-sm">Transaksi expired atau dibatalkan</p>
+                                    <Button
+                                        className="mt-4"
+                                        onClick={() => {
+                                            setShowPaymentModal(false)
+                                            setPaymentData(null)
+                                        }}
+                                    >
+                                        Tutup
+                                    </Button>
+                                </>
+                            ) : paymentMethod === 'qris' ? (
+                                <>
+                                    <h3 className="text-xl font-bold mb-2">Scan QRIS</h3>
+                                    <p className="text-slate-500 text-sm mb-4">Total: {formatCurrency(total)}</p>
 
-                            {/* QR Code Placeholder - In production, generate real QR */}
-                            <div className="bg-white p-4 rounded-xl inline-block mb-4">
-                                <div className="w-48 h-48 bg-gradient-to-br from-slate-800 to-slate-900 rounded-lg flex items-center justify-center relative">
-                                    <QrCode className="w-32 h-32 text-white" />
-                                    <div className="absolute inset-0 flex items-center justify-center">
-                                        <div className="w-12 h-12 bg-white rounded-lg flex items-center justify-center">
-                                            <span className="text-xs font-bold text-slate-900">QRIS</span>
+                                    <div className="bg-white p-4 rounded-xl inline-block mb-4">
+                                        {getQRISUrl() ? (
+                                            <img
+                                                src={getQRISUrl()}
+                                                alt="QRIS QR Code"
+                                                className="w-48 h-48"
+                                            />
+                                        ) : (
+                                            <QRCodeSVG
+                                                value={`midtrans://pay/${paymentData.orderId}`}
+                                                size={192}
+                                                level="H"
+                                                includeMargin
+                                            />
+                                        )}
+                                    </div>
+
+                                    <div className="flex items-center justify-center gap-2 text-sm text-slate-500 mb-4">
+                                        <Loader2 className="h-4 w-4 animate-spin" />
+                                        <span>Menunggu pembayaran...</span>
+                                    </div>
+
+                                    <p className="text-xs text-slate-400 mb-4">
+                                        Scan QR code dengan aplikasi e-wallet atau mobile banking
+                                    </p>
+                                </>
+                            ) : (
+                                <>
+                                    <h3 className="text-xl font-bold mb-2">Transfer Bank</h3>
+                                    <p className="text-slate-500 text-sm mb-4">Total: {formatCurrency(total)}</p>
+
+                                    <div className="bg-slate-50 dark:bg-slate-800 rounded-xl p-4 mb-4">
+                                        <p className="text-xs text-slate-500 mb-2">Virtual Account Number</p>
+                                        <div className="flex items-center justify-center gap-2">
+                                            <span className="text-2xl font-mono font-bold tracking-wider">
+                                                {getVANumber()}
+                                            </span>
+                                            <button
+                                                onClick={() => copyToClipboard(getVANumber())}
+                                                className="p-2 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-lg transition-colors"
+                                            >
+                                                {copied ? (
+                                                    <CheckCircle2 className="h-5 w-5 text-emerald-500" />
+                                                ) : (
+                                                    <Copy className="h-5 w-5 text-slate-400" />
+                                                )}
+                                            </button>
+                                        </div>
+                                        <div className="mt-2 inline-block px-3 py-1 bg-blue-600 text-white text-xs font-bold rounded">
+                                            {selectedBank.toUpperCase()}
                                         </div>
                                     </div>
+
+                                    <div className="flex items-center justify-center gap-2 text-sm text-slate-500 mb-4">
+                                        <Loader2 className="h-4 w-4 animate-spin" />
+                                        <span>Menunggu pembayaran...</span>
+                                    </div>
+
+                                    <p className="text-xs text-slate-400 mb-4">
+                                        Transfer ke nomor VA di atas melalui ATM, Mobile Banking, atau Internet Banking
+                                    </p>
+                                </>
+                            )}
+
+                            {paymentStatus === 'pending' && (
+                                <div className="flex gap-3">
+                                    <Button
+                                        variant="outline"
+                                        className="flex-1"
+                                        onClick={() => {
+                                            setShowPaymentModal(false)
+                                            setPaymentData(null)
+                                        }}
+                                    >
+                                        Cancel
+                                    </Button>
+                                    <Button
+                                        className="flex-1"
+                                        onClick={() => checkPaymentStatus(paymentData.orderId)}
+                                    >
+                                        Cek Status
+                                    </Button>
                                 </div>
-                            </div>
-
-                            <p className="text-xs text-slate-500 mb-4">
-                                Scan QR code dengan aplikasi e-wallet atau mobile banking
-                            </p>
-
-                            <div className="flex gap-3">
-                                <Button
-                                    variant="outline"
-                                    className="flex-1"
-                                    onClick={() => setShowQRIS(false)}
-                                >
-                                    Cancel
-                                </Button>
-                                <Button
-                                    className="flex-1"
-                                    onClick={handleQRISConfirm}
-                                    disabled={isProcessing}
-                                >
-                                    {isProcessing ? "Verifying..." : "Payment Done"}
-                                </Button>
-                            </div>
+                            )}
                         </div>
                     </div>
                 </div>
