@@ -22,6 +22,16 @@ export function formatDate(date: string | Date) {
   }).format(new Date(date))
 }
 
+export function formatDateTime(date: string | Date) {
+  return new Intl.DateTimeFormat("id-ID", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(new Date(date))
+}
+
 export function generateOrderNumber(prefix: string) {
   const date = new Date()
   const year = date.getFullYear().toString().substr(-2)

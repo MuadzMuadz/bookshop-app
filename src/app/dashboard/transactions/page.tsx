@@ -15,6 +15,8 @@ import { Search, Receipt, Filter, ShoppingCart, Truck } from "lucide-react"
 import { formatCurrency, formatDateTime } from "@/lib/utils"
 import Link from "next/link"
 
+export const dynamic = 'force-dynamic'
+
 async function getTransactions() {
     const [retailOrders, wholesaleOrders] = await Promise.all([
         prisma.retailOrder.findMany({
