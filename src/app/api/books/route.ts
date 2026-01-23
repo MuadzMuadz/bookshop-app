@@ -1,7 +1,12 @@
 import { prisma } from "@/lib/prisma"
 import { NextResponse } from "next/server"
+import { requireRole } from "@/lib/api-auth"
 
 export async function PUT(request: Request) {
+    // Protect API: Owner and Admin can update
+    const authError = await requireRole(['owner', 'admin'])
+    if (authError) return authError
+
     try {
         const data = await request.json()
         const { id, ...updateData } = data
@@ -30,6 +35,10 @@ export async function PUT(request: Request) {
 }
 
 export async function DELETE(request: Request) {
+    // Protect API: ONLY Owner can delete
+    const authError = await requireRole(['owner'])
+    if (authError) return authError
+
     const { searchParams } = new URL(request.url)
     const id = searchParams.get('id')
 
@@ -66,6 +75,10 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+    // Protect API: Owner and Admin can create
+    const authError = await requireRole(['owner', 'admin'])
+    if (authError) return authError
+
     try {
         const data = await request.json()
 

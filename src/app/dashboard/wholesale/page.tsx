@@ -11,10 +11,12 @@ import {
     TableHeader,
     TableRow,
 } from "@/components/ui/table"
-import { Plus, Search, Truck, Package } from "lucide-react"
+import { Plus, Search, Truck } from "lucide-react"
 import { formatCurrency, formatDate } from "@/lib/utils"
 import Link from "next/link"
 import { OrderStatusUpdater } from "@/components/dashboard/order-status-updater"
+import { getUserRole } from "@/lib/api-auth"
+import { redirect } from "next/navigation"
 
 async function getWholesaleOrders() {
     const orders = await prisma.wholesaleOrder.findMany({
@@ -45,6 +47,12 @@ const paymentColors: Record<string, "default" | "secondary" | "success" | "warni
 }
 
 export default async function WholesalePage() {
+    // Check access - only owner and admin can access
+    const role = await getUserRole()
+    if (!['owner', 'admin'].includes(role)) {
+        redirect('/dashboard')
+    }
+
     const orders = await getWholesaleOrders()
 
     const pendingOrders = orders.filter(o => o.orderStatus === 'pending').length

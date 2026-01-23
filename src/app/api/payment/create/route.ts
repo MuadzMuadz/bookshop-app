@@ -2,8 +2,13 @@ import { prisma } from "@/lib/prisma"
 import { NextResponse } from "next/server"
 import { generateOrderNumber } from "@/lib/utils"
 import { createBankTransferTransaction, createQRISTransaction } from "@/lib/midtrans"
+import { requireRole } from "@/lib/api-auth"
 
 export async function POST(request: Request) {
+    // Protect API: Staff, Owner, Admin can create payments
+    const authError = await requireRole(['owner', 'admin', 'staff'])
+    if (authError) return authError
+
     try {
         const data = await request.json()
         const { items, paymentMethod, bank } = data

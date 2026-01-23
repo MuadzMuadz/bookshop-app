@@ -4,6 +4,7 @@ import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Edit, Trash2 } from "lucide-react"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
+import { ProtectedAction } from "@/components/ui/protected-action"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
 
@@ -20,8 +21,6 @@ export function BookActions({ bookId, bookTitle }: BookActionsProps) {
     const handleDelete = async () => {
         setIsDeleting(true)
         try {
-            // In a real app, you'd have a DELETE API. 
-            // For now we'll simulate it or implement a simple API route.
             const res = await fetch(`/api/books?id=${bookId}`, { method: "DELETE" })
 
             if (res.ok) {
@@ -38,19 +37,26 @@ export function BookActions({ bookId, bookTitle }: BookActionsProps) {
     return (
         <>
             <div className="flex justify-end gap-2">
-                <Link href={`/dashboard/books/${bookId}/edit`}>
-                    <Button variant="ghost" size="icon">
-                        <Edit className="h-4 w-4" />
+                {/* Edit button - only for owner and admin */}
+                <ProtectedAction feature="books" action="edit">
+                    <Link href={`/dashboard/books/${bookId}/edit`}>
+                        <Button variant="ghost" size="icon">
+                            <Edit className="h-4 w-4" />
+                        </Button>
+                    </Link>
+                </ProtectedAction>
+
+                {/* Delete button - only for owner */}
+                <ProtectedAction feature="books" action="delete">
+                    <Button
+                        variant="ghost"
+                        size="icon"
+                        className="text-red-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30"
+                        onClick={() => setShowDeleteDialog(true)}
+                    >
+                        <Trash2 className="h-4 w-4" />
                     </Button>
-                </Link>
-                <Button
-                    variant="ghost"
-                    size="icon"
-                    className="text-red-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30"
-                    onClick={() => setShowDeleteDialog(true)}
-                >
-                    <Trash2 className="h-4 w-4" />
-                </Button>
+                </ProtectedAction>
             </div>
 
             <ConfirmDialog

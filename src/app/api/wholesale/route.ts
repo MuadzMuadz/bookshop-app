@@ -1,8 +1,13 @@
 import { prisma } from "@/lib/prisma"
 import { NextResponse } from "next/server"
 import { generateOrderNumber } from "@/lib/utils"
+import { requireRole } from "@/lib/api-auth"
 
 export async function POST(request: Request) {
+    // Protect API: Only owner and admin can create wholesale orders
+    const authError = await requireRole(['owner', 'admin'])
+    if (authError) return authError
+
     try {
         const data = await request.json()
         const { resellerId, items, notes, dueDate, paymentMethod, deliveryType, shippingAddress } = data

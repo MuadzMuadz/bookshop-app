@@ -4,8 +4,16 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
 import { Settings, User, Bell, Shield, Palette, Database } from "lucide-react"
+import { getUserRole } from "@/lib/api-auth"
+import { redirect } from "next/navigation"
 
-export default function SettingsPage() {
+export default async function SettingsPage() {
+    // Strict protection: Owner ONLY
+    const role = await getUserRole()
+    if (role !== 'owner') {
+        redirect('/dashboard')
+    }
+
     return (
         <div className="space-y-6">
             {/* Page Header */}
