@@ -107,10 +107,12 @@ export default function OpnamePage() {
                         <ClipboardList className="h-16 w-16 mx-auto text-slate-300 mb-4" />
                         <h3 className="text-lg font-semibold text-slate-600">No opname sessions yet</h3>
                         <p className="text-slate-500 mb-4">Start your first stock opname to reconcile inventory.</p>
-                        <Button>
-                            <Play className="h-4 w-4 mr-2" />
-                            Start First Opname
-                        </Button>
+                        <Link href="/dashboard/opname/new">
+                            <Button>
+                                <Play className="h-4 w-4 mr-2" />
+                                Start New Opname
+                            </Button>
+                        </Link>
                     </div>
                 </CardContent>
             </Card>
