@@ -1,17 +1,64 @@
 import { PrismaClient } from '@prisma/client'
 import { Pool } from 'pg'
 import { PrismaPg } from '@prisma/adapter-pg'
+import { createClient } from '@supabase/supabase-js'
 import 'dotenv/config'
 
 const pool = new Pool({ connectionString: process.env.DATABASE_URL })
 const adapter = new PrismaPg(pool)
 const prisma = new PrismaClient({ adapter })
 
-async function main() {
-    console.log('🌱 Starting seed...')
+// Supabase Admin Client
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!
+const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!
+const supabase = createClient(supabaseUrl, supabaseServiceKey)
 
-    // Clean existing data
-    console.log('🧹 Cleaning existing data...')
+async function createAuthUser(email: string, role: string, name: string) {
+    // 1. Check if user exists in Supabase Auth
+    const { data: { users }, error: listError } = await supabase.auth.admin.listUsers()
+
+    if (listError) {
+        console.error('Error listing users:', listError)
+        return null
+    }
+
+    let userId = users.find(u => u.email === email)?.id
+
+    if (!userId) {
+        // Create new auth user
+        const { data, error } = await supabase.auth.admin.createUser({
+            email,
+            password: 'password123',
+            email_confirm: true,
+            user_metadata: { role, name }
+        })
+
+        if (error) {
+            console.error(`Error creating auth user ${email}:`, error)
+            return null
+        }
+        userId = data.user.id
+        console.log(`   - Created Auth User: ${email}`)
+    } else {
+        // Update existing user metadata
+        const { error } = await supabase.auth.admin.updateUserById(userId, {
+            user_metadata: { role, name }
+        })
+        if (error) {
+            console.error(`Error updating auth user ${email}:`, error)
+        } else {
+            console.log(`   - Updated Auth User: ${email}`)
+        }
+    }
+
+    return userId
+}
+
+async function main() {
+    console.log('🌱 Starting seed with Supabase Auth...')
+
+    // Clean existing data - be careful with users if they are linked to Auth
+    console.log('🧹 Cleaning existing data (keeping Auth users)...')
     await prisma.stockMovement.deleteMany()
     await prisma.retailOrderItem.deleteMany()
     await prisma.retailOrder.deleteMany()
@@ -23,6 +70,45 @@ async function main() {
     await prisma.book.deleteMany()
     await prisma.reseller.deleteMany()
     await prisma.publisher.deleteMany()
+    // We don't delete prisma.user here because upsert will handle sync. 
+    // If we delete, we might lose the link if ID matches Auth ID. 
+    // Actually, we should probably align IDs.
+
+    // Create Users (Auth + Public)
+    console.log('👤 Creating users in Supabase Auth & Public Schema...')
+
+    const accounts = [
+        { email: 'owner@barokahsukses.com', role: 'owner', name: 'Owner Barokah' },
+        { email: 'admin@barokahsukses.com', role: 'admin', name: 'Admin Gudang' },
+        { email: 'staff@barokahsukses.com', role: 'staff', name: 'Kasir Staff' },
+    ]
+
+    const users = []
+
+    for (const acc of accounts) {
+        const authId = await createAuthUser(acc.email, acc.role, acc.name)
+        if (authId) {
+            // Upsert into public.users with SAME ID
+            const user = await prisma.user.upsert({
+                where: { email: acc.email },
+                update: {
+                    role: acc.role,
+                    name: acc.name,
+                    isActive: true,
+                    // If ID doesn't match, we can't update ID. 
+                    // But usually we want them to match.
+                },
+                create: {
+                    id: authId, // Force ID to match Supabase Auth
+                    email: acc.email,
+                    name: acc.name,
+                    role: acc.role,
+                    isActive: true,
+                }
+            })
+            users.push(user)
+        }
+    }
 
     // Create Publishers
     console.log('📚 Creating publishers...')
@@ -293,6 +379,7 @@ async function main() {
     console.log(`   - ${publishers.length} publishers`)
     console.log(`   - ${books.length} books`)
     console.log(`   - ${resellers.length} resellers`)
+    console.log(`   - ${users.length} users`)
 }
 
 main()

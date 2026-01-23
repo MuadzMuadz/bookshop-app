@@ -1,10 +1,11 @@
 "use client"
 
 import Link from "next/link"
-import { usePathname } from "next/navigation"
+import { usePathname, useRouter } from "next/navigation"
 import { cn } from "@/lib/utils"
 import { useRole } from "@/lib/role-context"
 import { UserRole, getRoleDisplayName } from "@/lib/roles"
+import { createBrowserClient } from '@supabase/ssr'
 import {
     LayoutDashboard,
     Package,
@@ -18,6 +19,7 @@ import {
     BarChart3,
     ClipboardList,
     LucideIcon,
+    LogOut,
 } from "lucide-react"
 import { ModeToggle } from "@/components/ui/mode-toggle"
 import { Badge } from "@/components/ui/badge"
@@ -96,7 +98,30 @@ interface SidebarProps extends React.HTMLAttributes<HTMLDivElement> { }
 
 export function Sidebar({ className }: SidebarProps) {
     const pathname = usePathname()
+    const router = useRouter()
     const { role, isLoading } = useRole()
+
+    const handleSignOut = async () => {
+        try {
+            console.log("Signing out...")
+            const supabase = createBrowserClient(
+                process.env.NEXT_PUBLIC_SUPABASE_URL!,
+                process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+            )
+            const { error } = await supabase.auth.signOut()
+            if (error) {
+                console.error("Error signing out:", error)
+            }
+            console.log("Sign out successful, redirecting...")
+
+            // Force hard refresh to clear any state/cache
+            window.location.href = '/login'
+        } catch (error) {
+            console.error("Unexpected error during sign out:", error)
+            // Force redirect anyway
+            window.location.href = '/login'
+        }
+    }
 
     // Filter navigation based on user role
     const filteredNavigation = navigation.filter(item => item.roles.includes(role))
@@ -164,18 +189,25 @@ export function Sidebar({ className }: SidebarProps) {
                 })}
             </nav>
 
-            {/* Bottom - Settings (Owner only) */}
-            {showSettings && (
-                <div className="absolute bottom-0 left-0 right-0 border-t border-slate-200/50 p-4 dark:border-slate-800">
+            {/* Bottom - Settings & Logout */}
+            <div className="absolute bottom-0 left-0 right-0 border-t border-slate-200/50 p-4 dark:border-slate-800 bg-white/50 backdrop-blur-sm dark:bg-slate-950/50">
+                {showSettings && (
                     <Link
                         href="/dashboard/settings"
-                        className="flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-slate-600 transition-all duration-200 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+                        className="flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-slate-600 transition-all duration-200 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800 mb-1"
                     >
                         <Settings className="h-5 w-5" />
                         Settings
                     </Link>
-                </div>
-            )}
+                )}
+                <button
+                    onClick={handleSignOut}
+                    className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-red-600 transition-all duration-200 hover:bg-red-50 hover:text-red-700 dark:text-red-400 dark:hover:bg-red-950/30 dark:hover:text-red-300"
+                >
+                    <LogOut className="h-5 w-5" />
+                    Log Out
+                </button>
+            </div>
         </aside>
     )
 }

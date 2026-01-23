@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input"
 import { useTheme } from "next-themes"
 import { useEffect, useState } from "react"
 import { MobileNav } from "@/components/layout/mobile-nav"
+import { createBrowserClient } from '@supabase/ssr'
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -27,6 +28,25 @@ export function Header() {
 
     const toggleTheme = () => {
         setTheme(theme === "dark" ? "light" : "dark")
+    }
+
+    const handleSignOut = async () => {
+        try {
+            console.log("Signing out from header...")
+            const supabase = createBrowserClient(
+                process.env.NEXT_PUBLIC_SUPABASE_URL!,
+                process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+            )
+            const { error } = await supabase.auth.signOut()
+            if (error) {
+                console.error("Error signing out:", error)
+            }
+            console.log("Sign out successful, redirecting...")
+            window.location.href = '/login'
+        } catch (error) {
+            console.error("Unexpected error during header sign out:", error)
+            window.location.href = '/login'
+        }
     }
 
     return (
@@ -104,9 +124,12 @@ export function Header() {
                                 <DropdownMenuItem>Settings</DropdownMenuItem>
                             </Link>
                             <DropdownMenuSeparator />
-                            <Link href="/login">
-                                <DropdownMenuItem className="text-red-600">Logout</DropdownMenuItem>
-                            </Link>
+                            <DropdownMenuItem
+                                className="text-red-600 cursor-pointer"
+                                onClick={handleSignOut}
+                            >
+                                Logout
+                            </DropdownMenuItem>
                         </DropdownMenuContent>
                     </DropdownMenu>
                 </div>
