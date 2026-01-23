@@ -1,0 +1,418 @@
+// Bookshop Storage Management System - Prisma Schema
+// Tokobuku Barokah Sukses
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ===== USER & AUTH =====
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  name          String?
+  role          String    @default("cashier") // 'admin', 'warehouse_manager', 'cashier'
+  isActive      Boolean   @default(true)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@map("users")
+}
+
+// ===== PUBLISHER =====
+model Publisher {
+  id            String    @id @default(cuid())
+  name          String
+  contactPerson String?
+  email         String?
+  phone         String?
+  address       String?
+  paymentTerms  String?
+  isActive      Boolean   @default(true)
+  createdAt     DateTime  @default(now())
+
+  books          Book[]
+  supplierOrders SupplierOrder[]
+
+  @@map("publishers")
+}
+
+// ===== BOOKS =====
+model Book {
+  id                String    @id @default(cuid())
+  isbn              String    @unique
+  title             String
+  author            String?
+  category          String?
+  publisherId       String?
+  publisher         Publisher? @relation(fields: [publisherId], references: [id])
+  costFromPublisher Decimal   @db.Decimal(10, 2)
+  retailPrice       Decimal   @db.Decimal(10, 2)
+  wholesalePrice    Decimal   @db.Decimal(10, 2)
+  imageUrl          String?
+  description       String?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  inventory           Inventory?
+  pricingRules        PricingRule[]
+  wholesaleOrderItems WholesaleOrderItem[]
+  retailOrderItems    RetailOrderItem[]
+  stockMovements      StockMovement[]
+  damageLogs          DamageLog[]
+  returns             Return[]
+  demandForecasts     DemandForecast[]
+  opnameItems         OpnameItem[]
+  supplierOrderItems  SupplierOrderItem[]
+
+  @@index([isbn])
+  @@index([publisherId])
+  @@index([category])
+  @@map("books")
+}
+
+// ===== PRICING =====
+model PricingRule {
+  id             String    @id @default(cuid())
+  bookId         String
+  book           Book      @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  priceType      String    // 'retail' or 'wholesale'
+  minQuantity    Int       @default(1)
+  retailPrice    Decimal?  @db.Decimal(10, 2)
+  wholesalePrice Decimal?  @db.Decimal(10, 2)
+  discountPct    Decimal?  @db.Decimal(5, 2)
+  validFrom      DateTime?
+  validUntil     DateTime?
+  isActive       Boolean   @default(true)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([bookId])
+  @@index([priceType])
+  @@map("pricing_rules")
+}
+
+// ===== INVENTORY =====
+model Inventory {
+  id                  String    @id @default(cuid())
+  bookId              String    @unique
+  book                Book      @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  totalQuantity       Int       @default(0)
+  reservedWholesale   Int       @default(0)
+  reservedRetail      Int       @default(0)
+  supplierBatchNumber String?
+  lastRestockDate     DateTime?
+  condition           String    @default("new") // 'new', 'good', 'slightly_damaged'
+  locationCode        String?   // warehouse location
+  minStockLevel       Int       @default(10)
+  maxStockLevel       Int       @default(1000)
+  lastCountedDate     DateTime?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  @@index([bookId])
+  @@index([totalQuantity])
+  @@map("inventory")
+}
+
+// ===== SUPPLIER ORDERS =====
+model SupplierOrder {
+  id                   String    @id @default(cuid())
+  publisherId          String?
+  publisher            Publisher? @relation(fields: [publisherId], references: [id])
+  orderDate            DateTime
+  expectedDeliveryDate DateTime?
+  actualDeliveryDate   DateTime?
+  totalItems           Int
+  totalCost            Decimal   @db.Decimal(12, 2)
+  status               String    @default("pending") // 'pending', 'shipped', 'received', 'cancelled'
+  poNumber             String?
+  notes                String?
+  createdBy            String?
+  createdAt            DateTime  @default(now())
+
+  items SupplierOrderItem[]
+
+  @@index([publisherId])
+  @@index([status])
+  @@map("supplier_orders")
+}
+
+model SupplierOrderItem {
+  id              String        @id @default(cuid())
+  supplierOrderId String
+  supplierOrder   SupplierOrder @relation(fields: [supplierOrderId], references: [id], onDelete: Cascade)
+  bookId          String
+  book            Book          @relation(fields: [bookId], references: [id])
+  quantity        Int
+  unitCost        Decimal       @db.Decimal(10, 2)
+  totalCost       Decimal       @db.Decimal(12, 2)
+  receivedQuantity Int          @default(0)
+  receivedDate    DateTime?
+  createdAt       DateTime      @default(now())
+
+  @@index([supplierOrderId])
+  @@index([bookId])
+  @@map("supplier_order_items")
+}
+
+// ===== RESELLERS =====
+model Reseller {
+  id             String    @id @default(cuid())
+  name           String
+  contactPerson  String?
+  email          String?
+  phone          String?
+  address        String?
+  tier           String    @default("bronze") // 'bronze', 'silver', 'gold', 'platinum'
+  creditLimit    Decimal   @db.Decimal(12, 2) @default(0)
+  currentDebt    Decimal   @db.Decimal(12, 2) @default(0)
+  creditTermDays Int       @default(30)
+  isActive       Boolean   @default(true)
+  totalOrders    Int       @default(0)
+  totalPurchased Decimal   @db.Decimal(12, 2) @default(0)
+  joinedDate     DateTime  @default(now())
+  lastOrderDate  DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  orders   WholesaleOrder[]
+  payments ResellerPayment[]
+
+  @@index([isActive])
+  @@index([tier])
+  @@map("resellers")
+}
+
+model ResellerPayment {
+  id            String    @id @default(cuid())
+  resellerId    String
+  reseller      Reseller  @relation(fields: [resellerId], references: [id], onDelete: Cascade)
+  orderId       String?
+  order         WholesaleOrder? @relation(fields: [orderId], references: [id])
+  paymentDate   DateTime
+  amount        Decimal   @db.Decimal(12, 2)
+  paymentMethod String    // 'cash', 'transfer', 'check'
+  notes         String?
+  recordedBy    String?
+  createdAt     DateTime  @default(now())
+
+  @@index([resellerId])
+  @@index([orderId])
+  @@map("reseller_payments")
+}
+
+// ===== WHOLESALE ORDERS =====
+model WholesaleOrder {
+  id                   String    @id @default(cuid())
+  orderNumber          String    @unique @default(cuid())
+  resellerId           String
+  reseller             Reseller  @relation(fields: [resellerId], references: [id])
+  orderDate            DateTime  @default(now())
+  dueDate              DateTime?
+  promisedDeliveryDate DateTime?
+  actualDeliveryDate   DateTime?
+  subtotal             Decimal   @db.Decimal(12, 2)
+  discountAmount       Decimal   @db.Decimal(12, 2) @default(0)
+  discountReason       String?
+  tax                  Decimal   @db.Decimal(12, 2) @default(0)
+  total                Decimal   @db.Decimal(12, 2)
+  paymentMethod        String    @default("transfer") // 'cash', 'transfer', 'check', 'qris'
+  deliveryType         String    @default("pickup") // 'pickup', 'delivery'
+  shippingAddress      String?
+  trackingNumber       String?
+  paymentStatus        String    @default("unpaid") // 'unpaid', 'partial', 'paid', 'overdue'
+  paymentTerms         String?   // 'NET30', 'NET60', 'COD'
+  orderStatus          String    @default("pending") // 'pending', 'processing', 'packed', 'shipped', 'delivered', 'cancelled'
+  notes                String?
+  createdBy            String?
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+
+  items    WholesaleOrderItem[]
+  payments ResellerPayment[]
+
+  @@index([resellerId])
+  @@index([orderStatus])
+  @@index([paymentStatus])
+  @@map("wholesale_orders")
+}
+
+model WholesaleOrderItem {
+  id                 String         @id @default(cuid())
+  orderId            String
+  order              WholesaleOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  bookId             String
+  book               Book           @relation(fields: [bookId], references: [id])
+  quantityOrdered    Int
+  quantityShipped    Int            @default(0)
+  unitPrice          Decimal        @db.Decimal(10, 2)
+  discountPercentage Decimal        @db.Decimal(5, 2) @default(0)
+  totalPrice         Decimal        @db.Decimal(12, 2)
+  createdAt          DateTime       @default(now())
+
+  @@index([orderId])
+  @@index([bookId])
+  @@map("wholesale_order_items")
+}
+
+// ===== RETAIL ORDERS (POS) =====
+model RetailOrder {
+  id            String    @id @default(cuid())
+  orderNumber   String    @unique @default(cuid())
+  orderDate     DateTime  @default(now())
+  subtotal      Decimal   @db.Decimal(12, 2)
+  discountAmount Decimal  @db.Decimal(12, 2) @default(0)
+  tax           Decimal   @db.Decimal(12, 2) @default(0)
+  total         Decimal   @db.Decimal(12, 2)
+  paymentMethod String    @default("cash") // 'cash', 'card', 'transfer', 'qris'
+  paymentStatus String    @default("paid")
+  amountPaid    Decimal   @db.Decimal(12, 2)
+  changeAmount  Decimal   @db.Decimal(12, 2) @default(0)
+  customerId    String?
+  customerName  String?
+  notes         String?
+  cashierId     String?
+  createdAt     DateTime  @default(now())
+
+  items RetailOrderItem[]
+
+  @@index([orderDate])
+  @@index([customerId])
+  @@map("retail_orders")
+}
+
+model RetailOrderItem {
+  id            String      @id @default(cuid())
+  retailOrderId String
+  order         RetailOrder @relation(fields: [retailOrderId], references: [id], onDelete: Cascade)
+  bookId        String
+  book          Book        @relation(fields: [bookId], references: [id])
+  quantity      Int
+  unitPrice     Decimal     @db.Decimal(10, 2)
+  totalPrice    Decimal     @db.Decimal(12, 2)
+  createdAt     DateTime    @default(now())
+
+  @@index([retailOrderId])
+  @@index([bookId])
+  @@map("retail_order_items")
+}
+
+// ===== STOCK MOVEMENTS (Audit Trail) =====
+model StockMovement {
+  id              String    @id @default(cuid())
+  bookId          String
+  book            Book      @relation(fields: [bookId], references: [id])
+  movementType    String    // 'supplier_received', 'wholesale_sold', 'retail_sold', 'opname_adjustment', 'damage', 'return', 'transfer'
+  quantityBefore  Int?
+  quantityAfter   Int?
+  quantityChanged Int
+  referenceType   String?   // 'wholesale_order', 'retail_order', 'supplier_order', 'opname', 'damage', 'return'
+  referenceId     String?
+  notes           String?
+  createdBy       String?
+  createdAt       DateTime  @default(now())
+
+  @@index([bookId])
+  @@index([movementType])
+  @@index([createdAt])
+  @@map("stock_movements")
+}
+
+// ===== DAMAGE LOG =====
+model DamageLog {
+  id              String    @id @default(cuid())
+  bookId          String
+  book            Book      @relation(fields: [bookId], references: [id])
+  quantityDamaged Int
+  reason          String?
+  severity        String    @default("minor") // 'minor', 'moderate', 'total_loss'
+  reportedBy      String?
+  status          String    @default("pending") // 'pending', 'approved', 'replaced', 'refunded', 'written_off'
+  supplierClaimId String?
+  reportedDate    DateTime  @default(now())
+  resolvedDate    DateTime?
+
+  @@index([bookId])
+  @@index([status])
+  @@map("damage_logs")
+}
+
+// ===== RETURNS =====
+model Return {
+  id               String    @id @default(cuid())
+  bookId           String
+  book             Book      @relation(fields: [bookId], references: [id])
+  quantity         Int
+  reason           String?
+  returnType       String    // 'from_customer', 'to_publisher'
+  originalOrderId  String?
+  refundAmount     Decimal?  @db.Decimal(12, 2)
+  refundStatus     String    @default("pending") // 'pending', 'approved', 'refunded', 'restocked', 'rejected'
+  createdBy        String?
+  createdAt        DateTime  @default(now())
+  resolvedAt       DateTime?
+
+  @@index([bookId])
+  @@index([refundStatus])
+  @@map("returns")
+}
+
+// ===== STOCK OPNAME =====
+model OpnameSession {
+  id                 String    @id @default(cuid())
+  name               String?
+  startDate          DateTime
+  endDate            DateTime?
+  status             String    @default("ongoing") // 'ongoing', 'completed', 'reconciled'
+  expectedTotal      Int?
+  actualTotal        Int?
+  varianceTotal      Int?
+  variancePercentage Decimal?  @db.Decimal(5, 2)
+  createdBy          String?
+  createdAt          DateTime  @default(now())
+
+  items OpnameItem[]
+
+  @@index([status])
+  @@map("opname_sessions")
+}
+
+model OpnameItem {
+  id          String        @id @default(cuid())
+  sessionId   String
+  session     OpnameSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  bookId      String
+  book        Book          @relation(fields: [bookId], references: [id])
+  expectedQty Int
+  actualQty   Int
+  difference  Int
+  notes       String?
+  createdAt   DateTime      @default(now())
+
+  @@index([sessionId])
+  @@index([bookId])
+  @@map("opname_items")
+}
+
+// ===== DEMAND FORECAST =====
+model DemandForecast {
+  id                 String    @id @default(cuid())
+  bookId             String
+  book               Book      @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  periodStart        DateTime
+  periodEnd          DateTime
+  retailForecast     Int
+  wholesaleForecast  Int
+  retailActual       Int?
+  wholesaleActual    Int?
+  accuracyPercentage Decimal?  @db.Decimal(5, 2)
+  createdAt          DateTime  @default(now())
+
+  @@index([bookId])
+  @@index([periodStart, periodEnd])
+  @@map("demand_forecasts")
+}
