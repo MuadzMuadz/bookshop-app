@@ -17,9 +17,13 @@ import {
 } from "@/components/ui/dropdown-menu"
 import Link from "next/link"
 
+import { useRole } from "@/lib/role-context"
+import { getRoleDisplayName } from "@/lib/roles"
+
 export function Header() {
     const { theme, setTheme } = useTheme()
     const [mounted, setMounted] = useState(false)
+    const { userName, role, isLoading } = useRole()
 
     // Only render theme toggle after mounting to avoid hydration mismatch
     useEffect(() => {
@@ -104,8 +108,14 @@ export function Header() {
 
                 <div className="ml-2 flex items-center gap-3 border-l border-slate-200 pl-4 dark:border-slate-700">
                     <div className="text-right hidden sm:block">
-                        <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">Admin</p>
-                        <p className="text-xs text-slate-500">Warehouse Manager</p>
+                        {isLoading ? (
+                            <div className="h-8 w-24 bg-slate-200 dark:bg-slate-800 rounded animate-pulse" />
+                        ) : (
+                            <>
+                                <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">{userName}</p>
+                                <p className="text-xs text-slate-500">{getRoleDisplayName(role)}</p>
+                            </>
+                        )}
                     </div>
 
                     <DropdownMenu>
