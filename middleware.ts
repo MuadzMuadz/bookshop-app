@@ -42,13 +42,29 @@ export async function middleware(request: NextRequest) {
             redirectUrl.pathname = '/login'
             return NextResponse.redirect(redirectUrl)
         }
+
+        // Role-based redirect for Staff
+        const role = user.user_metadata?.role
+        if (role === 'staff' && request.nextUrl.pathname === '/dashboard') {
+            const redirectUrl = request.nextUrl.clone()
+            redirectUrl.pathname = '/dashboard/pos'
+            return NextResponse.redirect(redirectUrl)
+        }
     }
 
     // 2. Auth Routes: /login (Redirect to dashboard if already logged in)
     if (request.nextUrl.pathname.startsWith('/login')) {
         if (user) {
             const redirectUrl = request.nextUrl.clone()
-            redirectUrl.pathname = '/dashboard'
+
+            // Redirect staff directly to POS
+            const role = user.user_metadata?.role
+            if (role === 'staff') {
+                redirectUrl.pathname = '/dashboard/pos'
+            } else {
+                redirectUrl.pathname = '/dashboard'
+            }
+
             return NextResponse.redirect(redirectUrl)
         }
     }
@@ -56,7 +72,13 @@ export async function middleware(request: NextRequest) {
     // 3. Root: Redirect to dashboard (will trigger login redirect if not auth) or login
     if (request.nextUrl.pathname === '/') {
         const redirectUrl = request.nextUrl.clone()
-        redirectUrl.pathname = '/dashboard'
+        // We can just redirect to /dashboard and let the logic above handle the staff redirect
+        // But doing it here saves a redirect hop if we have the user
+        if (user && user.user_metadata?.role === 'staff') {
+            redirectUrl.pathname = '/dashboard/pos'
+        } else {
+            redirectUrl.pathname = '/dashboard'
+        }
         return NextResponse.redirect(redirectUrl)
     }
 

@@ -36,7 +36,7 @@ const navigation: NavItem[] = [
         name: "Dashboard",
         href: "/dashboard",
         icon: LayoutDashboard,
-        roles: ['owner', 'admin', 'staff'],
+        roles: ['owner', 'admin'],
     },
     {
         name: "Inventory",
@@ -78,7 +78,7 @@ const navigation: NavItem[] = [
         name: "Stock Opname",
         href: "/dashboard/opname",
         icon: ClipboardList,
-        roles: ['owner', 'admin'],
+        roles: ['owner', 'admin', 'staff'],
     },
     {
         name: "Reports",
@@ -91,6 +91,12 @@ const navigation: NavItem[] = [
         href: "/dashboard/owner",
         icon: TrendingUp,
         roles: ['owner'],
+    },
+    {
+        name: "Help & Docs",
+        href: "/dashboard/help",
+        icon: BookOpen,
+        roles: ['owner', 'admin', 'staff'],
     },
 ]
 
