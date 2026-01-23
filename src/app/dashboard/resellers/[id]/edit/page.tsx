@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Select } from "@/components/ui/select"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { ArrowLeft, Save, Users } from "lucide-react"
 import Link from "next/link"
 import { useRouter, useParams } from "next/navigation"
@@ -126,11 +126,16 @@ export default function EditResellerPage() {
                         <div className="grid gap-4 md:grid-cols-2 pt-4 border-t border-slate-100 dark:border-slate-800">
                             <div className="space-y-2">
                                 <Label htmlFor="tier">Partnership Tier</Label>
-                                <Select id="tier" name="tier" defaultValue={reseller.tier}>
-                                    <option value="bronze">Bronze (Default)</option>
-                                    <option value="silver">Silver</option>
-                                    <option value="gold">Gold</option>
-                                    <option value="platinum">Platinum</option>
+                                <Select name="tier" defaultValue={reseller.tier}>
+                                    <SelectTrigger id="tier">
+                                        <SelectValue placeholder="Select tier" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="bronze">Bronze (Default)</SelectItem>
+                                        <SelectItem value="silver">Silver</SelectItem>
+                                        <SelectItem value="gold">Gold</SelectItem>
+                                        <SelectItem value="platinum">Platinum</SelectItem>
+                                    </SelectContent>
                                 </Select>
                             </div>
                             <div className="space-y-2">

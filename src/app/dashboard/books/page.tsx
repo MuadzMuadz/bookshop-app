@@ -1,8 +1,9 @@
 import { prisma } from "@/lib/prisma"
+export const dynamic = "force-dynamic"
+
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { Input } from "@/components/ui/input"
 import {
     Table,
     TableBody,
@@ -11,24 +12,84 @@ import {
     TableHeader,
     TableRow,
 } from "@/components/ui/table"
-import { Plus, Search, Filter, BookOpen } from "lucide-react"
+import { Plus, BookOpen } from "lucide-react"
 import { formatCurrency } from "@/lib/utils"
 import Link from "next/link"
 import { BookActions } from "@/components/dashboard/book-actions"
+import { BookFilters } from "@/components/dashboard/book-filters"
+import { Prisma } from "@prisma/client"
 
-async function getBooks() {
+interface BooksPageProps {
+    searchParams: { [key: string]: string | string[] | undefined }
+}
+
+async function getBooks(searchParams: { [key: string]: string | string[] | undefined }) {
+    const q = typeof searchParams.q === 'string' ? searchParams.q : undefined
+    const sort = typeof searchParams.sort === 'string' ? searchParams.sort : 'latest'
+    const category = typeof searchParams.category === 'string' && searchParams.category !== 'all' ? searchParams.category : undefined
+    const publisherId = typeof searchParams.publisher === 'string' && searchParams.publisher !== 'all' ? searchParams.publisher : undefined
+
+    const where: Prisma.BookWhereInput = {
+        AND: [
+            q ? {
+                OR: [
+                    { title: { contains: q, mode: 'insensitive' } },
+                    { isbn: { contains: q, mode: 'insensitive' } },
+                    { author: { contains: q, mode: 'insensitive' } },
+                ]
+            } : {},
+            category ? { category: { equals: category } } : {},
+            publisherId ? { publisherId: { equals: publisherId } } : {}
+        ]
+    }
+
+    let orderBy: Prisma.BookOrderByWithRelationInput = { createdAt: 'desc' }
+
+    switch (sort) {
+        case 'oldest': orderBy = { createdAt: 'asc' }; break;
+        case 'title_asc': orderBy = { title: 'asc' }; break;
+        case 'title_desc': orderBy = { title: 'desc' }; break;
+        case 'price_asc': orderBy = { retailPrice: 'asc' }; break;
+        case 'price_desc': orderBy = { retailPrice: 'desc' }; break;
+        default: orderBy = { createdAt: 'desc' };
+    }
+
     const books = await prisma.book.findMany({
+        where,
+        orderBy,
         include: {
             publisher: true,
             inventory: true,
         },
-        orderBy: { createdAt: 'desc' }
     })
     return books
 }
 
-export default async function BooksPage() {
-    const books = await getBooks()
+async function getFilterOptions() {
+    const [categoriesResult, publishers] = await Promise.all([
+        prisma.book.findMany({
+            select: { category: true },
+            distinct: ['category'],
+            where: { category: { not: null } }
+        }),
+        prisma.publisher.findMany({
+            orderBy: { name: 'asc' }
+        })
+    ])
+
+    const categories = categoriesResult
+        .map(c => c.category)
+        .filter((c): c is string => c !== null)
+        .sort()
+
+    return { categories, publishers }
+}
+
+export default async function BooksPage({ searchParams }: BooksPageProps) {
+    const [books, { categories, publishers }] = await Promise.all([
+        getBooks(searchParams),
+        getFilterOptions()
+    ])
 
     return (
         <div className="space-y-6">
@@ -50,21 +111,8 @@ export default async function BooksPage() {
                 </Link>
             </div>
 
-            {/* Search and Filter */}
-            <Card>
-                <CardContent className="pt-6">
-                    <div className="flex gap-4">
-                        <div className="relative flex-1">
-                            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                            <Input placeholder="Search by title, ISBN, or author..." className="pl-10" />
-                        </div>
-                        <Button variant="outline">
-                            <Filter className="h-4 w-4 mr-2" />
-                            Filter
-                        </Button>
-                    </div>
-                </CardContent>
-            </Card>
+            {/* Filter Component */}
+            <BookFilters categories={categories} publishers={publishers} />
 
             {/* Books Table */}
             <Card>
@@ -72,12 +120,12 @@ export default async function BooksPage() {
                     {books.length === 0 ? (
                         <div className="text-center py-12">
                             <BookOpen className="h-16 w-16 mx-auto text-slate-300 mb-4" />
-                            <h3 className="text-lg font-semibold text-slate-600">No books yet</h3>
-                            <p className="text-slate-500 mb-4">Start by adding your first book to the catalog.</p>
+                            <h3 className="text-lg font-semibold text-slate-600">No books found</h3>
+                            <p className="text-slate-500 mb-4">Try adjusting your filters or search query.</p>
                             <Link href="/dashboard/books/new">
-                                <Button>
+                                <Button variant="outline">
                                     <Plus className="h-4 w-4 mr-2" />
-                                    Add First Book
+                                    Add New Book
                                 </Button>
                             </Link>
                         </div>

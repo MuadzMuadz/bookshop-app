@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Select } from "@/components/ui/select"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Badge } from "@/components/ui/badge"
 import { ArrowLeft, Save, Plus, Trash2, Search, Truck } from "lucide-react"
 import Link from "next/link"
@@ -177,14 +177,18 @@ export default function NewWholesalePage() {
                                 <Label>Select Reseller</Label>
                                 <Select
                                     value={selectedResellerId}
-                                    onChange={(e) => setSelectedResellerId(e.target.value)}
+                                    onValueChange={setSelectedResellerId}
                                 >
-                                    <option value="">Choose a reseller...</option>
-                                    {resellers.map(r => (
-                                        <option key={r.id} value={r.id}>
-                                            {r.name} ({r.tier})
-                                        </option>
-                                    ))}
+                                    <SelectTrigger>
+                                        <SelectValue placeholder="Choose a reseller..." />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        {resellers.map(r => (
+                                            <SelectItem key={r.id} value={r.id}>
+                                                {r.name} ({r.tier})
+                                            </SelectItem>
+                                        ))}
+                                    </SelectContent>
                                 </Select>
                             </div>
 
@@ -194,15 +198,19 @@ export default function NewWholesalePage() {
                                     <Label>Acc Product</Label>
                                     <Select
                                         value={selectedBookId}
-                                        onChange={(e) => setSelectedBookId(e.target.value)}
+                                        onValueChange={setSelectedBookId}
                                         disabled={!selectedResellerId}
                                     >
-                                        <option value="">Choose a book...</option>
-                                        {books.map(book => (
-                                            <option key={book.id} value={book.id}>
-                                                {book.title} - {formatCurrency(Number(book.wholesalePrice))}
-                                            </option>
-                                        ))}
+                                        <SelectTrigger className="w-full">
+                                            <SelectValue placeholder="Choose a book..." />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            {books.map(book => (
+                                                <SelectItem key={book.id} value={book.id}>
+                                                    {book.title} - {formatCurrency(Number(book.wholesalePrice))}
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
                                     </Select>
                                 </div>
                                 <div className="space-y-2">
@@ -280,12 +288,17 @@ export default function NewWholesalePage() {
                                 <Label>Payment Method</Label>
                                 <Select
                                     value={paymentMethod}
-                                    onChange={(e) => setPaymentMethod(e.target.value)}
+                                    onValueChange={setPaymentMethod}
                                 >
-                                    <option value="transfer">Bank Transfer</option>
-                                    <option value="cash">Cash</option>
-                                    <option value="check">Check / Giro</option>
-                                    <option value="qris">QRIS</option>
+                                    <SelectTrigger>
+                                        <SelectValue placeholder="Select method" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="transfer">Bank Transfer</SelectItem>
+                                        <SelectItem value="cash">Cash</SelectItem>
+                                        <SelectItem value="check">Check / Giro</SelectItem>
+                                        <SelectItem value="qris">QRIS</SelectItem>
+                                    </SelectContent>
                                 </Select>
                             </div>
 
@@ -294,10 +307,15 @@ export default function NewWholesalePage() {
                                 <Label>Delivery Type</Label>
                                 <Select
                                     value={deliveryType}
-                                    onChange={(e) => setDeliveryType(e.target.value)}
+                                    onValueChange={setDeliveryType}
                                 >
-                                    <option value="pickup">Pickup (Ambil Sendiri)</option>
-                                    <option value="delivery">Delivery (Dikirim)</option>
+                                    <SelectTrigger>
+                                        <SelectValue placeholder="Select delivery" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="pickup">Pickup (Ambil Sendiri)</SelectItem>
+                                        <SelectItem value="delivery">Delivery (Dikirim)</SelectItem>
+                                    </SelectContent>
                                 </Select>
                             </div>
 

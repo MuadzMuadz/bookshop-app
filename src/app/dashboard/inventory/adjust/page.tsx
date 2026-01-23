@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Select } from "@/components/ui/select"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { ArrowLeft, Save, AlertTriangle, ArrowRight } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
@@ -92,14 +92,18 @@ export default function StockAdjustmentPage() {
                                 <Label>Select Book</Label>
                                 <Select
                                     value={selectedBookId}
-                                    onChange={(e) => setSelectedBookId(e.target.value)}
+                                    onValueChange={setSelectedBookId}
                                 >
-                                    <option value="">Choose a book...</option>
-                                    {books.map(book => (
-                                        <option key={book.id} value={book.id}>
-                                            {book.title} (Stock: {book.inventory?.totalQuantity || 0})
-                                        </option>
-                                    ))}
+                                    <SelectTrigger>
+                                        <SelectValue placeholder="Choose a book..." />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        {books.map(book => (
+                                            <SelectItem key={book.id} value={book.id}>
+                                                {book.title} (Stock: {book.inventory?.totalQuantity || 0})
+                                            </SelectItem>
+                                        ))}
+                                    </SelectContent>
                                 </Select>
                             </div>
 
@@ -108,12 +112,17 @@ export default function StockAdjustmentPage() {
                                     <Label>Adjustment Type</Label>
                                     <Select
                                         value={adjustmentType}
-                                        onChange={(e) => setAdjustmentType(e.target.value)}
+                                        onValueChange={setAdjustmentType}
                                     >
-                                        <option value="damage">Damage / Expired</option>
-                                        <option value="loss">Lost / Theft</option>
-                                        <option value="correction_remove">Correction (Remove)</option>
-                                        <option value="correction_add">Correction (Add)</option>
+                                        <SelectTrigger>
+                                            <SelectValue placeholder="Select type" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="damage">Damage / Expired</SelectItem>
+                                            <SelectItem value="loss">Lost / Theft</SelectItem>
+                                            <SelectItem value="correction_remove">Correction (Remove)</SelectItem>
+                                            <SelectItem value="correction_add">Correction (Add)</SelectItem>
+                                        </SelectContent>
                                     </Select>
                                 </div>
                                 <div className="space-y-2">

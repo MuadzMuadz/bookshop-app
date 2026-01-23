@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Select } from "@/components/ui/select"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { ArrowLeft, Save, BookOpen } from "lucide-react"
 import Link from "next/link"
 import { useRouter, useParams } from "next/navigation"
@@ -147,16 +147,20 @@ export default function EditBookPage() {
                             </div>
                             <div className="space-y-2">
                                 <Label htmlFor="category">Category</Label>
-                                <Select id="category" name="category" defaultValue={book.category || ""}>
-                                    <option value="">Select category</option>
-                                    <option value="Agama">Agama</option>
-                                    <option value="Pendidikan">Pendidikan</option>
-                                    <option value="Novel">Novel</option>
-                                    <option value="Anak-anak">Anak-anak</option>
-                                    <option value="Bisnis">Bisnis</option>
-                                    <option value="Sejarah">Sejarah</option>
-                                    <option value="Sains">Sains</option>
-                                    <option value="Lainnya">Lainnya</option>
+                                <Select name="category" defaultValue={book.category || ""}>
+                                    <SelectTrigger id="category">
+                                        <SelectValue placeholder="Select category" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="Agama">Agama</SelectItem>
+                                        <SelectItem value="Pendidikan">Pendidikan</SelectItem>
+                                        <SelectItem value="Novel">Novel</SelectItem>
+                                        <SelectItem value="Anak-anak">Anak-anak</SelectItem>
+                                        <SelectItem value="Bisnis">Bisnis</SelectItem>
+                                        <SelectItem value="Sejarah">Sejarah</SelectItem>
+                                        <SelectItem value="Sains">Sains</SelectItem>
+                                        <SelectItem value="Lainnya">Lainnya</SelectItem>
+                                    </SelectContent>
                                 </Select>
                             </div>
                             <div className="space-y-2">

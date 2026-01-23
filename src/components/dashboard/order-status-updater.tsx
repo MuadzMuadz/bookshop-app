@@ -1,7 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import { Select } from "@/components/ui/select"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { useRouter } from "next/navigation"
 
 interface StatusUpdaterProps {
@@ -39,14 +39,19 @@ export function OrderStatusUpdater({ orderId, currentStatus }: StatusUpdaterProp
         <div className="flex items-center gap-2">
             <Select
                 value={status}
-                onChange={(e) => handleUpdate(e.target.value)}
+                onValueChange={handleUpdate}
                 disabled={isLoading || status === 'delivered' || status === 'cancelled'}
             >
-                <option value="pending">Pending</option>
-                <option value="processing">Processing</option>
-                <option value="shipped">Shipped</option>
-                <option value="delivered">Delivered</option>
-                <option value="cancelled">Cancelled</option>
+                <SelectTrigger className="w-[140px]">
+                    <SelectValue placeholder="Status" />
+                </SelectTrigger>
+                <SelectContent>
+                    <SelectItem value="pending">Pending</SelectItem>
+                    <SelectItem value="processing">Processing</SelectItem>
+                    <SelectItem value="shipped">Shipped</SelectItem>
+                    <SelectItem value="delivered">Delivered</SelectItem>
+                    <SelectItem value="cancelled">Cancelled</SelectItem>
+                </SelectContent>
             </Select>
         </div>
     )

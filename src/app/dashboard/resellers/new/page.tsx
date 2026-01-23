@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Select } from "@/components/ui/select"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { ArrowLeft, Save, UserPlus } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
@@ -117,11 +117,16 @@ export default function NewResellerPage() {
                         <CardContent className="space-y-4">
                             <div className="space-y-2">
                                 <Label htmlFor="tier">Partnership Tier</Label>
-                                <Select id="tier" name="tier" defaultValue="bronze">
-                                    <option value="bronze">Bronze (Standard)</option>
-                                    <option value="silver">Silver</option>
-                                    <option value="gold">Gold</option>
-                                    <option value="platinum">Platinum (VIP)</option>
+                                <Select name="tier" defaultValue="bronze">
+                                    <SelectTrigger id="tier">
+                                        <SelectValue placeholder="Select tier" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="bronze">Bronze (Standard)</SelectItem>
+                                        <SelectItem value="silver">Silver</SelectItem>
+                                        <SelectItem value="gold">Gold</SelectItem>
+                                        <SelectItem value="platinum">Platinum (VIP)</SelectItem>
+                                    </SelectContent>
                                 </Select>
                                 <p className="text-xs text-slate-500">Determines pricing levels and priority</p>
                             </div>
